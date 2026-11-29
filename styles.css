@@ -197,6 +197,8 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .tbl .fz1 { left: 0; padding-left: 14px; }
 .tbl .fz2 { left: 70px; box-shadow: -8px 0 0 #fff, 8px 0 0 #fff, 14px 0 8px -6px rgba(31, 36, 33, .16); }
 .tbl .tr.th .fz1, .tbl .tr.th .fz2 { z-index: 3; }
+/* 標題列要蓋在凍結欄之上，往上滑時籠位、姓名才不會跑到標題列上面 */
+.tbl.frz .tr.th { z-index: 4; }
 .tbl input { height: 38px; width: 100%; border: 1px solid var(--line-2); border-radius: 10px; padding: 0 10px; font-size: 16px; background: #fff; }
 .dim { color: var(--faint); }
 .bold { font-weight: 700; }
