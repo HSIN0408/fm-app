@@ -6,3 +6,7 @@ window.FM_CONFIG = {
   // Google Cloud 建立的 OAuth 用戶端 ID，結尾是 .apps.googleusercontent.com
   GOOGLE_CLIENT_ID: '',
 };
+window.FM_CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/……/exec',
+  GOOGLE_CLIENT_ID: '…….apps.googleusercontent.com',
+};
