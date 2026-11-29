@@ -113,7 +113,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .dog-row .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .dog-row .nm { font-size: 17px; font-weight: 700; }
 .thumb { width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.thumb img, .hero img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .empty { padding: 40px 0; text-align: center; font-size: 14px; color: var(--muted); }
 
 /* cages */
@@ -137,6 +137,18 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 
 /* detail */
 .hero { position: relative; flex-shrink: 0; height: 300px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+/* 照片完整顯示：前景等比例縮放，背景用同一張照片模糊填滿 */
+.hero { height: min(420px, 100vw); background: #1F2421; }
+.hero .hero-bg { position: absolute; inset: -20px; width: calc(100% + 40px); height: calc(100% + 40px); object-fit: cover; filter: blur(18px) brightness(.75); }
+.hero .hero-tap { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.hero .hero-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.viewer { position: fixed; inset: 0; z-index: 60; background: #0D0F0E; display: flex; align-items: center; justify-content: center; }
+.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer .icon-btn { position: absolute; }
+.viewer .v-close { right: 16px; top: calc(var(--safe-t) + 16px); }
+.viewer .v-prev { left: 12px; top: 50%; transform: translateY(-50%); }
+.viewer .v-next { right: 12px; top: 50%; transform: translateY(-50%) scaleX(-1); }
+.viewer .v-count { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); left: 50%; transform: translateX(-50%); color: #fff; font-size: 13px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,.14); }
 .hero .back { position: absolute; left: 16px; top: calc(var(--safe-t) + 16px); }
 .hero .counter { position: absolute; right: 16px; bottom: 16px; font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 999px; background: rgba(31,36,33,.72); color: #fff; }
 .thumbs { display: flex; gap: 10px; padding: 12px 20px 0; overflow-x: auto; }

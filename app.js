@@ -247,7 +247,7 @@
     return `<div class="screen">${offlineBar()}
       <div class="scroll" data-keep="detail"><div style="padding-bottom:24px">
         <div class="hero" style="background:${t[0]};color:${t[1]}">
-          ${ids.length ? `<img src="${esc(photoUrl(ids[pi]))}" alt="${esc(d.name)} 的照片">` : I.dog(110)}
+          ${ids.length ? `<img class="hero-bg" src="${esc(photoUrl(ids[pi]))}" alt="" aria-hidden="true"><button class="hero-tap" data-act="viewPhoto" aria-label="放大查看照片"><img class="hero-img" src="${esc(photoUrl(ids[pi]))}" alt="${esc(d.name)} 的照片"></button>` : I.dog(110)}
           <a class="icon-btn back" href="#/dogs" aria-label="返回個資列表">${I.back}</a>
           <span class="counter">${ids.length ? (pi + 1) + ' / ' + ids.length : '尚未上傳照片'}</span>
         </div>
@@ -271,6 +271,12 @@
         </div>
       </div></div>
       ${canEdit() ? `<div class="bottom-bar"><button class="btn outline" data-act="careFor" data-id="${d.id}">新增紀錄</button><a class="btn primary" href="#/dogs/${d.id}/edit" style="text-decoration:none">編輯資料</a></div>` : tabbar('dogs')}
+      ${ui.viewer && ids.length ? `<div class="viewer" role="dialog" aria-modal="true" aria-label="照片">
+        <img src="${esc(photoUrl(ids[pi]))}" alt="${esc(d.name)} 的照片">
+        <button class="icon-btn v-close" data-act="closeViewer" aria-label="關閉">${I.x}</button>
+        ${ids.length > 1 ? `<button class="icon-btn v-prev" data-act="photo" data-val="${(pi + ids.length - 1) % ids.length}" aria-label="上一張">${I.back}</button><button class="icon-btn v-next" data-act="photo" data-val="${(pi + 1) % ids.length}" aria-label="下一張">${I.back}</button>` : ''}
+        <span class="v-count">${pi + 1} / ${ids.length}</span>
+      </div>` : ''}
     </div>`;
   }
   function formView(id) {
@@ -507,6 +513,8 @@
         }
         case 'dogArea': ui.dogArea = v; render(); break;
         case 'photo': ui.photoIdx = Number(v); render(); break;
+        case 'viewPhoto': ui.viewer = true; render(); break;
+        case 'closeViewer': ui.viewer = false; render(); break;
         case 'toggleLogs': ui.allLogs = !ui.allLogs; render(); break;
         case 'careFor': ui.careMode = 'single'; ui.carePick = id; go('#/care'); break;
         case 'pick': {
@@ -626,6 +634,7 @@
   window.addEventListener('hashchange', () => {
     ui.sheet = null;
     const r = route();
+    ui.viewer = false;
     if (!(r.tab === 'dogs' && r.id)) { ui.photoIdx = 0; ui.allLogs = false; }
     if (r.sub !== 'edit' && r.id !== 'new') ui.formErr = '';
     if (r.tab !== 'usage') ui.batchW = false;
