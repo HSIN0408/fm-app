@@ -191,6 +191,12 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .tbl .tr { display: grid; gap: 8px; font-size: 14px; padding: 9px 0; border-bottom: 1px solid #F3F0EA; align-items: center; }
 .tbl .th { position: sticky; top: 0; z-index: 1; background: #fff; font-size: 12px; font-weight: 500; color: var(--muted); padding: 10px 0; border-bottom: 1px solid var(--line); }
 .tbl .tr.big { background: var(--warn-tint); margin: 0 -14px; padding-left: 14px; padding-right: 14px; }
+.tbl.frz { padding: 0; }
+.tbl.frz .tr { padding-right: 14px; }
+.tbl .fz1, .tbl .fz2 { position: sticky; z-index: 2; background: #fff; align-self: stretch; display: flex; align-items: center; }
+.tbl .fz1 { left: 0; padding-left: 14px; }
+.tbl .fz2 { left: 70px; box-shadow: -8px 0 0 #fff, 8px 0 0 #fff, 14px 0 8px -6px rgba(31, 36, 33, .16); }
+.tbl .tr.th .fz1, .tbl .tr.th .fz2 { z-index: 3; }
 .tbl input { height: 38px; width: 100%; border: 1px solid var(--line-2); border-radius: 10px; padding: 0 10px; font-size: 16px; background: #fff; }
 .dim { color: var(--faint); }
 .bold { font-weight: 700; }

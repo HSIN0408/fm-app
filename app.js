@@ -314,7 +314,7 @@
         <div class="stack" style="gap:8px"><span class="sub">離所原因</span><div class="row wrap">${pills('leave', ['無（在園）'].concat(LEAVES), d.leave || '無（在園）', false)}</div></div>
         ${inp('chip', '晶片', d.chip, 'inputmode="numeric" placeholder="15 碼晶片號碼" autocomplete="off"')}
         ${inp('found', '拾獲地點', d.found, 'placeholder="例如：大里區工業路附近"')}
-        <div class="grid2">${inp('cups', '飼料杯數', d.cups, 'inputmode="decimal" placeholder="例如：1.5"')}${inp('food', '特殊飼料', d.food, 'placeholder="例如：低脂腸胃"')}</div>
+        <div class="grid2">${inp('cups', '飼料杯數', d.cups, 'inputmode="text" autocomplete="off" placeholder="例如：1/2、1+1/2"')}${inp('food', '特殊飼料', d.food, 'placeholder="例如：低脂腸胃"')}</div>
         ${inp('abx', '抗生素（手動指定，可留空自動計算）', d.abx, 'placeholder="例如：8大"')}
         <label class="field">新增照護紀錄（可留空）<textarea class="textarea" name="note" placeholder="例如：十合一、狂犬。"></textarea></label>
       </div></form>
@@ -427,11 +427,14 @@
         ${list.map(d => { const v = ui.wEdits[d.id] || ''; const df = wDiff(d, v); return `<div class="tr${df.big ? ' big' : ''}" style="${tpl}" data-row="${d.id}"><b>${esc(d.cage)}</b><span>${esc(d.name)}</span><span class="r dim">${num(d.weight) === null ? (isPig(d) ? '待估' : '—') : num(d.weight)}</span><input data-w="${d.id}" value="${esc(v)}" inputmode="decimal" enterkeyhint="next" placeholder="kg" aria-label="${esc(d.name)} 本次體重"><b class="r" data-diff="${d.id}" style="font-size:13px;color:${df.big ? 'var(--warn)' : 'var(--muted)'}">${df.text}</b></div>`; }).join('')}</div>`;
     }
     const cols = SETS[ui.useFilter];
-    const tpl = 'grid-template-columns:' + cols.map(c => COLS[c][1] + 'px').join(' ');
+    const rows = ui.useFilter === '特殊飼料' ? list.filter(d => String(d.food || '').trim()) : list;
+    // 籠位、姓名凍結在左側；第一欄寬度含左邊留白 14px
+    const tpl = 'grid-template-columns:' + cols.map((c, i) => (COLS[c][1] + (i === 0 ? 14 : 0)) + 'px').join(' ');
     const width = cols.reduce((s, c) => s + COLS[c][1], 0) + (cols.length - 1) * 8 + 28;
-    return `<div class="tbl" style="min-width:${width}px"><div class="tr th" style="${tpl}">${cols.map(c => `<span>${c}</span>`).join('')}</div>
-      ${list.map(d => { const u = usage(d); return `<a class="tr" href="#/dogs/${d.id}" style="${tpl};text-decoration:none;color:inherit">${cols.map(c => { const k = COLS[c][0]; let t = k in u ? u[k] : d[k]; if (k === 'weight' && num(d.weight) === null) t = isPig(d) ? '待估' : ''; if (t === null || t === undefined || t === '') t = '—'; return `<span class="${k === 'cage' ? 'bold' : t === '—' || t === '待估' ? 'dim' : ''}">${esc(t)}</span>`; }).join('')}</a>`; }).join('')}
-      ${list.length ? '' : '<div class="empty">找不到符合的犬隻</div>'}</div>`;
+    const fz = i => (i === 0 ? ' fz1' : i === 1 ? ' fz2' : '');
+    return `<div class="tbl frz" style="min-width:${width}px"><div class="tr th" style="${tpl}">${cols.map((c, i) => `<span class="${fz(i)}">${c}</span>`).join('')}</div>
+      ${rows.map(d => { const u = usage(d); return `<a class="tr" href="#/dogs/${d.id}" style="${tpl};text-decoration:none;color:inherit">${cols.map((c, i) => { const k = COLS[c][0]; let t = k in u ? u[k] : d[k]; if (k === 'weight' && num(d.weight) === null) t = isPig(d) ? '待估' : ''; if (t === null || t === undefined || t === '') t = '—'; return `<span class="${(k === 'cage' ? 'bold' : t === '—' || t === '待估' ? 'dim' : '') + fz(i)}">${esc(t)}</span>`; }).join('')}</a>`; }).join('')}
+      ${rows.length ? '' : `<div class="empty">${ui.useFilter === '特殊飼料' && !q ? '目前沒有犬隻使用特殊飼料' : '找不到符合的犬隻'}</div>`}</div>`;
   }
   function wDiff(d, v) {
     const n = num(v), o = num(d.weight);
@@ -452,7 +455,7 @@
         <div class="grid3" style="flex-shrink:0">
           <div class="sum-card"><span class="h">除蚤滴劑</span>${vals([['小', fc.小], ['中', fc.中], ['大', fc.大]])}</div>
           <div class="sum-card"><span class="h">心絲蟲膠囊</span>${vals([['0號', hc[0]], ['2號', hc[2]], ['4號', hc[4]]])}</div>
-          <div class="sum-card teal"><span class="h">內蟲逃</span>${vals([['整顆', whole], ['半顆', half]])}</div>
+          <div class="sum-card"><span class="h">內蟲逃</span>${vals([['整顆', whole], ['半顆', half]])}</div>
         </div>
         ${ui.batchW ? `<div class="title-row" style="flex-shrink:0;font-size:13px"><b>批次更新體重・依籠位排序</b><span class="sub">已填 <span id="wFilled">${filledCount()}</span> / ${list.length}</span></div>` : `
         <label class="search" style="height:44px">${I.search}<span class="sr-only">搜尋姓名</span><input id="useSearch" value="${esc(ui.useQuery)}" placeholder="搜尋姓名" autocomplete="off"></label>
