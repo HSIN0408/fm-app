@@ -73,7 +73,21 @@
     const ia = ALL_CAGES.indexOf(a.cage), ib = ALL_CAGES.indexOf(b.cage);
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib) || a.name.localeCompare(b.name, 'zh-Hant');
   }
+  // 一錠除（口服蚤劑）：依「服用月份」判斷本月是否要吃
+  function oralInfo(d) {
+    if (d.fleaType !== '口服') return null;
+    const ms = String(d.fleaMonths || '').split(/[、,，\s]+/).map(Number).filter(n => n >= 1 && n <= 12).sort((x, y) => x - y);
+    if (!ms.length) return { state: 'none', text: '口服' };
+    const cur = new Date().getMonth() + 1;
+    if (ms.indexOf(cur) >= 0) return { state: 'due', text: '一錠除 ✓' };
+    return { state: 'wait', text: '下次 ' + (ms.find(m => m > cur) || ms[0]) + '月' };
+  }
   function usage(d) {
+    const u = usageBase(d); const o = oralInfo(d);
+    if (o) { u.flea = o.text; u.fleaState = o.state; }
+    return u;
+  }
+  function usageBase(d) {
     if (d.abx && isPig(d)) return { flea: '—', heart: '—', worm: null, abx: d.abx, kbt: '—' };
     const w = num(d.weight);
     if (w === null) return { flea: '—', heart: '—', worm: null, abx: d.abx || '—', kbt: '—' };
@@ -259,7 +273,7 @@
             ${row('籠位', d.cage)}${row('姓名', d.name)}${row('性別', d.sex)}${row('年齡', a !== null ? a + ' 歲' : '')}${row('出生年基準', fmtDate(d.born))}
             ${row('體重', w !== null ? w + ' kg' : isPig(d) ? '待估' : '')}${row('體型', isPig(d) ? '—' : sizeOf(w))}${row('毛色', d.color)}${row('品種', d.breed)}
             ${row('結紮', d.neuter)}${row('入園日期', fmtDate(d.joined))}${row('行為標籤', d.tags)}${row('離所原因', d.leave || '—（在園）')}
-            ${row('晶片', d.chip)}${row('拾獲地點', d.found)}${row('飼料杯數', d.cups)}${row('特殊飼料', d.food)}
+            ${row('晶片', d.chip)}${row('拾獲地點', d.found)}${row('飼料杯數', d.cups)}${row('特殊飼料', d.food)}${row('蚤劑方式', d.fleaType === '口服' ? '口服一錠除' + (d.fleaMonths ? '（' + d.fleaMonths + ' 月）' : '') : '滴劑')}
           </div>
           <div class="stack" style="gap:12px">
             <div class="title-row"><h2 style="font-size:17px">照護紀錄</h2><span class="sub">共 ${logs.length} 筆</span></div>
@@ -320,6 +334,8 @@
         <div class="stack" style="gap:8px"><span class="sub">離所原因</span><div class="row wrap">${pills('leave', ['無（在園）'].concat(LEAVES), d.leave || '無（在園）', false)}</div></div>
         ${inp('chip', '晶片', d.chip, 'inputmode="numeric" placeholder="15 碼晶片號碼" autocomplete="off"')}
         ${inp('found', '拾獲地點', d.found, 'placeholder="例如：大里區工業路附近"')}
+        <div class="stack" style="gap:8px"><span class="sub">蚤劑方式</span>${seg('fleaType', ['滴劑', '口服'], d.fleaType === '口服' ? '口服' : '滴劑')}<span class="sub" style="font-size:12px">口服 = 一錠除，依服用月份提醒</span></div>
+        <div class="stack" id="monthsBox" style="gap:8px;display:${d.fleaType === '口服' ? 'flex' : 'none'}"><span class="sub">服用月份（可多選）</span><div class="row wrap">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(m => `<button type="button" class="pill${String(d.fleaMonths || '').split(/[、,，\s]+/).indexOf(String(m)) >= 0 ? ' on' : ''}" data-act="pick" data-group="fleaMonths" data-multi="1" data-val="${m}">${m}月</button>`).join('')}</div></div>
         <div class="grid2">${inp('cups', '飼料杯數', d.cups, 'inputmode="text" autocomplete="off" placeholder="例如：1/2、1+1/2"')}${inp('food', '特殊飼料', d.food, 'placeholder="例如：低脂腸胃"')}</div>
         ${inp('abx', '抗生素（手動指定，可留空自動計算）', d.abx, 'placeholder="例如：8大"')}
         <label class="field">新增照護紀錄（可留空）<textarea class="textarea" name="note" placeholder="例如：十合一、狂犬。"></textarea></label>
@@ -334,6 +350,7 @@
       cage: v('cage'), name: v('name'), sex: pick('sex')[0] || '', born: v('born'), weight: v('weight'), color: v('color'),
       breed: pick('breed')[0] || '', neuter: pick('neuter')[0] || '', joined: v('joined'), tags: pick('tags').join('、'),
       leave: leave.indexOf('無') === 0 ? '' : leave, chip: v('chip').replace(/\s/g, ''), found: v('found'), cups: v('cups'), food: v('food'), abx: v('abx'), note: v('note'),
+      fleaType: pick('fleaType')[0] === '口服' ? '口服' : '', fleaMonths: pick('fleaType')[0] === '口服' ? pick('fleaMonths').map(Number).sort((x, y) => x - y).join('、') : '',
     };
   }
   function localDupCheck(rec, id) {
@@ -344,6 +361,7 @@
     const dc = rec.chip && others.find(d => String(d.chip).trim() === rec.chip);
     if (dc) errs.push('資料重複：晶片號碼已登記給「' + dc.name + '」（' + (dc.cage || '未分配') + '）');
     if (rec.weight && num(rec.weight) === null) errs.push('體重請輸入數字');
+    if (rec.fleaType === '口服' && !rec.fleaMonths) errs.push('請選擇一錠除的服用月份');
     return errs.join('\n');
   }
   function showFormErr(msg) {
@@ -422,7 +440,7 @@
 
   // ---------- 用量 ----------
   const COLS = { '籠位': ['cage', 48], '姓名': ['name', 64], '體重': ['weight', 48], '飼料杯數': ['cups', 64], '特殊飼料': ['food', 84], '蚤劑': ['flea', 40], '心絲蟲': ['heart', 52], '抗生素': ['abx', 60], '內蟲逃': ['worm', 52], 'KBT': ['kbt', 40] };
-  const SETS = { '全部': Object.keys(COLS), '特殊飼料': ['籠位', '姓名', '飼料杯數', '特殊飼料'], '體重': ['籠位', '姓名', '體重'], '蚤劑・心絲蟲': ['籠位', '姓名', '蚤劑', '心絲蟲', '內蟲逃'] };
+  const SETS = { '全部': Object.keys(COLS), '特殊飼料': ['籠位', '姓名', '飼料杯數', '特殊飼料'], '體重': ['籠位', '姓名', '體重'], '蚤心逃': ['籠位', '姓名', '蚤劑', '心絲蟲', '內蟲逃'], '抗生KBT': ['籠位', '姓名', '抗生素', 'KBT'] };
   function usageDogs() { return dogs().filter(inCare).filter(d => ui.useArea === '全區' || areaOf(d.cage) === ui.useArea).sort(cmpCage); }
   function usageTable() {
     const q = ui.useQuery.trim().toLowerCase();
@@ -434,12 +452,25 @@
     }
     const cols = SETS[ui.useFilter];
     const rows = ui.useFilter === '特殊飼料' ? list.filter(d => String(d.food || '').trim()) : list;
-    // 籠位、姓名凍結在左側；第一欄寬度含左邊留白 14px
-    const tpl = 'grid-template-columns:' + cols.map((c, i) => (COLS[c][1] + (i === 0 ? 14 : 0)) + 'px').join(' ');
-    const width = cols.reduce((s, c) => s + COLS[c][1], 0) + (cols.length - 1) * 8 + 28;
-    const fz = i => (i === 0 ? ' fz1' : i === 1 ? ' fz2' : '');
-    return `<div class="tbl frz" style="min-width:${width}px"><div class="tr th" style="${tpl}">${cols.map((c, i) => `<span class="${fz(i)}">${c}</span>`).join('')}</div>
-      ${rows.map(d => { const u = usage(d); return `<a class="tr" href="#/dogs/${d.id}" style="${tpl};text-decoration:none;color:inherit">${cols.map((c, i) => { const k = COLS[c][0]; let t = k in u ? u[k] : d[k]; if (k === 'weight' && num(d.weight) === null) t = isPig(d) ? '待估' : ''; if (t === null || t === undefined || t === '') t = '—'; return `<span class="${(k === 'cage' ? 'bold' : t === '—' || t === '待估' ? 'dim' : '') + fz(i)}">${esc(t)}</span>`; }).join('')}</a>`; }).join('')}
+    const showDot = cols.indexOf('蚤劑') < 0;
+    const rest = cols.slice(2);
+    const innerW = rest.reduce((n, c) => n + COLS[c][1], 0) + rest.length * 8 + 14;
+    const rcell = (d, u, c) => {
+      const k = COLS[c][0]; let t = k in u ? u[k] : d[k];
+      if (k === 'weight' && num(d.weight) === null) t = isPig(d) ? '待估' : '';
+      if (t === null || t === undefined || t === '') t = '—';
+      const cls = k === 'flea' && u.fleaState === 'due' ? 'oral-due' : (t === '—' || t === '待估' || (k === 'flea' && u.fleaState === 'wait')) ? 'dim' : '';
+      return `<span class="${cls}" style="width:${COLS[c][1]}px">${esc(t)}</span>`;
+    };
+    const left = d => { const o = showDot ? oralInfo(d) : null; return `<a class="rw" href="#/dogs/${d.id}"><span class="c1">${esc(d.cage)}</span><span class="c2">${esc(d.name)}${o ? `<i class="od ${o.state === 'due' ? 'due' : 'wait'}"></i>` : ''}</span></a>`; };
+    return `<div class="ptbl"><div class="ph">
+        <div class="pl"><span class="c1">籠位</span><span class="c2">姓名</span></div>
+        <div class="pr" id="phR"><div class="pin" style="width:${innerW}px">${rest.map(c => `<span style="width:${COLS[c][1]}px">${c}</span>`).join('')}</div></div>
+      </div>
+      <div class="pb">
+        <div class="pl">${rows.map(left).join('')}</div>
+        <div class="pr sx" id="pbR"><div class="pin" style="width:${innerW}px">${rows.map(d => { const u = usage(d); return `<a class="rw" href="#/dogs/${d.id}">${rest.map(c => rcell(d, u, c)).join('')}</a>`; }).join('')}</div></div>
+      </div>
       ${rows.length ? '' : `<div class="empty">${ui.useFilter === '特殊飼料' && !q ? '目前沒有犬隻使用特殊飼料' : '找不到符合的犬隻'}</div>`}</div>`;
   }
   function wDiff(d, v) {
@@ -452,20 +483,25 @@
   function usageView() {
     const list = usageDogs(); const fc = { 小: 0, 中: 0, 大: 0 }, hc = { 0: 0, 2: 0, 4: 0 }; let whole = 0, half = 0;
     list.forEach(d => { const u = usage(d); if (u.flea in fc) fc[u.flea]++; if (u.heart !== '—') u.heart.split('+').forEach(k => hc[k]++); if (u.worm) { whole += Math.floor(u.worm); if (u.worm % 1) half++; } });
+    const oralDue = list.filter(d => (oralInfo(d) || {}).state === 'due').length;
+    const hasOral = list.some(d => d.fleaType === '口服');
+    const legend = hasOral && !ui.batchW && SETS[ui.useFilter].indexOf('蚤劑') < 0 ? '<div class="legend-line"><i class="od due"></i>一錠除・本月服用<i class="od wait" style="margin-left:12px"></i>一錠除・本月不用</div>' : '';
     const areas = ['全區'].concat(AREAS);
     const vals = arr => `<div class="vals">${arr.map(([k, n]) => `<div><b>${n}</b><span>${k}</span></div>`).join('')}</div>`;
     return `<div class="screen">${offlineBar()}
       <div class="top" style="padding-bottom:10px"><div class="title-row"><h1>用量</h1><span class="sub">${esc(ui.useArea)}・${list.length} 隻</span></div>
         <div class="chips">${areas.map(a => `<button class="chip sm${a === ui.useArea ? ' on' : ''}" data-act="useArea" data-val="${a}">${a}</button>`).join('')}</div></div>
       <div class="pad" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding-bottom:12px">
-        <div class="grid3" style="flex-shrink:0">
+        <div class="g4">
           <div class="sum-card"><span class="h">除蚤滴劑</span>${vals([['小', fc.小], ['中', fc.中], ['大', fc.大]])}</div>
           <div class="sum-card"><span class="h">心絲蟲膠囊</span>${vals([['0號', hc[0]], ['2號', hc[2]], ['4號', hc[4]]])}</div>
           <div class="sum-card"><span class="h">內蟲逃</span>${vals([['整顆', whole], ['半顆', half]])}</div>
+          <div class="sum-card${oralDue ? ' oral' : ''}"><span class="h">一錠除</span>${vals([[(new Date().getMonth() + 1) + '月服用', oralDue]])}</div>
         </div>
         ${ui.batchW ? `<div class="title-row" style="flex-shrink:0;font-size:13px"><b>批次更新體重・依籠位排序</b><span class="sub">已填 <span id="wFilled">${filledCount()}</span> / ${list.length}</span></div>` : `
         <label class="search" style="height:44px">${I.search}<span class="sr-only">搜尋姓名</span><input id="useSearch" value="${esc(ui.useQuery)}" placeholder="搜尋姓名" autocomplete="off"></label>
         <div class="chips">${Object.keys(SETS).map(f => `<button class="chip sm${f === ui.useFilter ? ' on' : ''}" data-act="useFilter" data-val="${f}">${f}</button>`).join('')}</div>
+        ${legend}
         ${ui.useFilter === '體重' && canEdit() ? `<button class="btn soft block" style="flex-shrink:0;height:46px" data-act="startBatchW">${I.pen}批次更新體重（${list.length} 隻）</button>` : ''}`}
         <div class="table-box" id="useTable">${usageTable()}</div>
         ${ui.batchW ? `<div class="row" style="gap:10px;flex-shrink:0"><button class="btn ghost" style="flex:1" data-act="cancelBatchW">取消</button><button class="btn primary" style="flex:1" data-act="saveBatchW" id="wSave" ${filledCount() ? '' : 'disabled'}>儲存 <span id="wSaveN">${filledCount()}</span> 隻</button></div>` : ''}
@@ -523,6 +559,7 @@
           if (multi) el.classList.toggle('on');
           else if (el.classList.contains('on') && group === 'breed') el.classList.remove('on');
           else { sibs.forEach(b => b.classList.remove('on')); el.classList.add('on'); }
+          if (group === 'fleaType') document.getElementById('monthsBox').style.display = v === '口服' ? 'flex' : 'none';
           if (group === 'breed') document.getElementById('sizeOut').textContent = v === '麝香豬' && el.classList.contains('on') ? '—（豬）' : (sizeOf(document.querySelector('[name=weight]').value) || '—');
           showFormErr(''); break;
         }
@@ -600,6 +637,7 @@
       document.getElementById('sizeOut').textContent = pig ? '—（豬）' : (sizeOf(t.value) || '—'); showFormErr('');
     } else if (t.closest && t.closest('#dogForm')) showFormErr('');
   });
+  $app.addEventListener('scroll', (e) => { if (e.target.id === 'pbR') { const h = document.getElementById('phR'); if (h) h.scrollLeft = e.target.scrollLeft; } }, true);
   $app.addEventListener('change', (e) => { if (e.target.id === 'careDate') ui.careDate = e.target.value; });
   $app.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.dataset && e.target.dataset.w) {
