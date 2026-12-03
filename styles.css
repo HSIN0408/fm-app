@@ -272,3 +272,9 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .g4 .vals span { white-space: nowrap; }
 .ptbl .pin { box-sizing: border-box; padding-left: 8px; }
 .ptbl .pin > span:first-child { margin-left: 0; }
+
+/* 左側欄寬縮小；右側每格與標題對齊 */
+.ptbl .c1 { width: var(--c1, 40px); margin-right: 6px; }
+.ptbl .c2 { width: var(--c2, 56px); }
+.ptbl .pl .rw, .ptbl .ph .pl { padding: 0 6px 0 12px; }
+.ptbl .pr .rw > span { flex: 0 0 auto; margin-right: 8px; }
