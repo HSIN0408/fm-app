@@ -463,7 +463,11 @@
       return `<span class="${cls}" style="width:${COLS[c][1]}px">${esc(t)}</span>`;
     };
     const left = d => { const o = showDot ? oralInfo(d) : null; return `<a class="rw" href="#/dogs/${d.id}"><span class="c1">${esc(d.cage)}</span><span class="c2">${esc(d.name)}${o ? `<i class="od ${o.state === 'due' ? 'due' : 'wait'}"></i>` : ''}</span></a>`; };
-    return `<div class="ptbl"><div class="ph">
+    // 左側欄寬依全部犬隻名字、籠位實際長度計算，剛好放得下不遮字
+    const tw = (t, extra) => Math.ceil(Array.from(String(t || '')).reduce((n, ch) => n + (ch.charCodeAt(0) > 255 ? 14.5 : 8.6), 0)) + (extra || 0);
+    const w1 = Math.max(tw('籠位'), ...dogs().filter(inCare).map(d => tw(d.cage) + 2)) + 2;
+    const w2 = Math.max(tw('姓名'), ...dogs().filter(inCare).map(d => tw(d.name) + (d.fleaType === '口服' ? 12 : 0))) + 4;
+    return `<div class="ptbl" style="--c1:${w1}px;--c2:${w2}px"><div class="ph">
         <div class="pl"><span class="c1">籠位</span><span class="c2">姓名</span></div>
         <div class="pr" id="phR"><div class="pin" style="width:${innerW}px">${rest.map(c => `<span style="width:${COLS[c][1]}px">${c}</span>`).join('')}</div></div>
       </div>
