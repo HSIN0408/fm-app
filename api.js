@@ -50,7 +50,7 @@
   const role = new URLSearchParams(location.search).get('role') === 'viewer' ? 'viewer' : 'admin';
   const ME = { email: 'demo@example.com', name: role === 'viewer' ? '示範檢視者' : '示範管理員', role };
   const MAP = {
-    dogs: { ID: 'id', 籠位: 'cage', 姓名: 'name', 性別: 'sex', 出生年基準: 'born', 體重: 'weight', 毛色: 'color', 品種: 'breed', 結紮: 'neuter', 入園日期: 'joined', 行為標籤: 'tags', 離所原因: 'leave', 晶片: 'chip', 拾獲地點: 'found', 飼料杯數: 'cups', 特殊飼料: 'food', 抗生素覆寫: 'abx', 照片: 'photos', 更新時間: 'updatedAt', 更新者: 'updatedBy' },
+    dogs: { ID: 'id', 籠位: 'cage', 姓名: 'name', 性別: 'sex', 出生年基準: 'born', 體重: 'weight', 毛色: 'color', 品種: 'breed', 結紮: 'neuter', 入園日期: 'joined', 行為標籤: 'tags', 離所原因: 'leave', 晶片: 'chip', 拾獲地點: 'found', 飼料杯數: 'cups', 特殊飼料: 'food', 抗生素覆寫: 'abx', 蚤劑方式: 'fleaType', 服用月份: 'fleaMonths', 血型: 'blood', 照片: 'photos', 更新時間: 'updatedAt', 更新者: 'updatedBy' },
     care: { ID: 'id', 犬隻ID: 'dogId', 日期: 'date', 內容: 'text', 批次ID: 'batchId', 建立者: 'by', 建立時間: 'at', 已撤回: 'revoked' },
     weights: { ID: 'id', 犬隻ID: 'dogId', 日期: 'date', 體重: 'weight', 建立者: 'by', 建立時間: 'at' },
   };
@@ -80,7 +80,7 @@
       const dc = chip ? others.find(x => String(x.chip).trim() === chip) : null;
       if (dc) errs.push('資料重複：晶片號碼已登記給「' + dc.name + '」（' + (dc.cage || '未分配') + '）');
       if (errs.length) throw apiError('DUP', errs.join('\n'));
-      const fields = ['cage', 'name', 'sex', 'born', 'weight', 'color', 'breed', 'neuter', 'joined', 'tags', 'leave', 'chip', 'found', 'cups', 'food', 'abx'];
+      const fields = ['cage', 'name', 'sex', 'born', 'weight', 'color', 'breed', 'neuter', 'joined', 'tags', 'leave', 'chip', 'found', 'cups', 'food', 'abx', 'fleaType', 'fleaMonths', 'blood'];
       const rec = {}; fields.forEach(k => { if (d[k] !== undefined) rec[k] = Array.isArray(d[k]) ? d[k].join('、') : String(d[k]).trim(); });
       rec.name = name; rec.chip = chip; rec.updatedAt = nowStr(); rec.updatedBy = ME.name;
       let id = d.id, oldW = null;

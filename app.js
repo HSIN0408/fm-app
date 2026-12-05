@@ -271,7 +271,7 @@
             ${d.leave ? `<span class="badge mute">${esc(d.leave)}</span>` : '<span class="badge ok">在園</span>'}</div>
           <div class="card" style="padding:4px 16px">
             ${row('籠位', d.cage)}${row('姓名', d.name)}${row('性別', d.sex)}${row('年齡', a !== null ? a + ' 歲' : '')}${row('出生年基準', fmtDate(d.born))}
-            ${row('體重', w !== null ? w + ' kg' : isPig(d) ? '待估' : '')}${row('體型', isPig(d) ? '—' : sizeOf(w))}${row('毛色', d.color)}${row('品種', d.breed)}
+            ${row('體重', w !== null ? w + ' kg' : isPig(d) ? '待估' : '')}${row('體型', isPig(d) ? '—' : sizeOf(w))}${row('毛色', d.color)}${row('品種', d.breed)}${row('血型', d.blood)}
             ${row('結紮', d.neuter)}${row('入園日期', fmtDate(d.joined))}${row('行為標籤', d.tags)}${row('離所原因', d.leave || '—（在園）')}
             ${row('晶片', d.chip)}${row('拾獲地點', d.found)}${row('飼料杯數', d.cups)}${row('特殊飼料', d.food)}${row('蚤劑方式', d.fleaType === '口服' ? '口服一錠除' + (d.fleaMonths ? '（' + d.fleaMonths + ' 月）' : '') : '滴劑')}
           </div>
@@ -326,6 +326,7 @@
         </div>
         ${inp('color', '毛色', d.color, 'placeholder="例如：黃白、黑、虎斑"')}
         <div class="stack" style="gap:8px"><span class="sub">品種</span><div class="row wrap">${pills('breed', BREEDS, d.breed || '', false)}</div></div>
+        ${inp('blood', '血型', d.blood, 'placeholder="例如：DEA 1.1 陽性"')}
         <div class="grid2">
           <div class="stack" style="gap:6px"><span class="sub">結紮</span>${seg('neuter', ['已結紮', '未結紮'], d.neuter)}</div>
           ${inp('joined', '入園日期', d.joined, 'type="date"')}
@@ -347,7 +348,7 @@
     const pick = g => Array.from(f.querySelectorAll(`[data-group="${g}"].on`)).map(b => b.dataset.val);
     const leave = pick('leave')[0] || '';
     return {
-      cage: v('cage'), name: v('name'), sex: pick('sex')[0] || '', born: v('born'), weight: v('weight'), color: v('color'),
+      cage: v('cage'), name: v('name'), sex: pick('sex')[0] || '', born: v('born'), weight: v('weight'), color: v('color'), blood: v('blood'),
       breed: pick('breed')[0] || '', neuter: pick('neuter')[0] || '', joined: v('joined'), tags: pick('tags').join('、'),
       leave: leave.indexOf('無') === 0 ? '' : leave, chip: v('chip').replace(/\s/g, ''), found: v('found'), cups: v('cups'), food: v('food'), abx: v('abx'), note: v('note'),
       fleaType: pick('fleaType')[0] === '口服' ? '口服' : '', fleaMonths: pick('fleaType')[0] === '口服' ? pick('fleaMonths').map(Number).sort((x, y) => x - y).join('、') : '',
