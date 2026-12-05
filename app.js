@@ -28,6 +28,7 @@
     x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     cam: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     alert: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>',
+    print: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3.5h10V9"/><rect x="3.5" y="9" width="17" height="8" rx="2"/><path d="M7 14h10v6.5H7z"/></svg>',
     pen: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M14.5 4.5l5 5L9 20H4v-5z"/></svg>',
     tabs: {
       cages: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>',
@@ -44,7 +45,7 @@
     area: 'A區', sheet: null, sheetArea: null, pending: null,
     dogArea: '全部', dogQuery: '', photoIdx: 0, allLogs: false, formErr: '',
     careMode: 'batch', careText: '', careDate: today(), carePick: null, careQuery: '',
-    useArea: '全區', useFilter: '全部', useQuery: '', batchW: false, wEdits: {},
+    printQuery: '', printId: null, useArea: '全區', useFilter: '全部', useQuery: '', batchW: false, wEdits: {},
   };
 
   // ---------- 工具 ----------
@@ -243,7 +244,7 @@
     return `<div class="screen">${offlineBar()}
       <div class="top">
         <div class="title-row"><div class="stack" style="gap:2px"><h1>個資</h1><span class="sub" id="dogCount">顯示 ${filteredDogs().length} 隻・在園 ${total} 隻</span></div>
-          ${canEdit() ? `<a class="btn primary small" href="#/dogs/new" style="text-decoration:none">${I.plus}新增犬隻</a>` : ''}</div>
+          <div class="row" style="gap:8px"><a class="btn outline small" href="#/print" style="text-decoration:none">${I.print}列印</a>${canEdit() ? `<a class="btn primary small" href="#/dogs/new" style="text-decoration:none">${I.plus}新增犬隻</a>` : ''}</div></div>
         <label class="search">${I.search}<span class="sr-only">搜尋犬隻</span><input id="dogSearch" value="${esc(ui.dogQuery)}" placeholder="搜尋姓名、籠位或晶片" autocomplete="off"></label>
         <div class="chips">${chips.map(c => chip(c, c === ui.dogArea, 'dogArea')).join('')}</div>
       </div>
@@ -263,6 +264,7 @@
         <div class="hero" style="background:${t[0]};color:${t[1]}">
           ${ids.length ? `<img class="hero-bg" src="${esc(photoUrl(ids[pi]))}" alt="" aria-hidden="true"><button class="hero-tap" data-act="viewPhoto" aria-label="放大查看照片"><img class="hero-img" src="${esc(photoUrl(ids[pi]))}" alt="${esc(d.name)} 的照片"></button>` : I.dog(110)}
           <a class="icon-btn back" href="#/dogs" aria-label="返回個資列表">${I.back}</a>
+          <a class="icon-btn prt" href="#/print/${d.id}" aria-label="列印資料表">${I.print}</a>
           <span class="counter">${ids.length ? (pi + 1) + ' / ' + ids.length : '尚未上傳照片'}</span>
         </div>
         ${ids.length > 1 ? `<div class="thumbs">${ids.map((p, i) => `<button class="${i === pi ? 'on' : ''}" data-act="photo" data-val="${i}" aria-label="查看第 ${i + 1} 張照片"><img src="${esc(photoUrl(p))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}
@@ -515,19 +517,162 @@
 
   // ---------- 繪製 ----------
   let lastKey = '';
+
+  // ---------- 列印資料表（A4 雙面）----------
+  const PS_TAGS = GOOD_TAGS.concat(WARN_TAGS);
+  const PS_LEAVES = ['在園'].concat(LEAVES);
+  let printToken = 0;
+  function printMatches() {
+    const q = ui.printQuery.trim().toLowerCase(); if (!q) return [];
+    return dogs().filter(d => String(d.name || '').toLowerCase().indexOf(q) >= 0 || String(d.cage || '').toLowerCase() === q || String(d.chip || '').indexOf(q) >= 0).sort(cmpCage).slice(0, 12);
+  }
+  function printMatchesHtml() {
+    const m = printMatches();
+    if (!ui.printQuery.trim()) return '<span class="sub">輸入姓名、籠位或晶片，帶出該犬隻的資料表。</span>';
+    if (!m.length) return '<span class="sub">找不到符合的犬隻</span>';
+    return m.map(d => `<button class="name-btn${d.id === ui.printId ? ' on' : ''}" data-act="printPick" data-id="${d.id}">${esc(d.name)}・${esc(d.cage || (d.leave || '未分配'))}</button>`).join('');
+  }
+  function printView(id) {
+    if (id && dogById(id)) { ui.printId = id; ui.printQuery = dogById(id).name; }
+    else if (id) ui.printId = null;
+    return `<div class="screen pscreen">
+      <div class="top no-print">
+        <div class="title-row"><div class="row" style="gap:10px"><a class="icon-btn" href="${ui.printId ? '#/dogs/' + ui.printId : '#/dogs'}" aria-label="返回">${I.back}</a><div class="stack" style="gap:0"><h1 style="font-size:22px">列印資料表</h1><span class="sub" id="pvInfo">A4 雙面</span></div></div>
+          <button class="btn primary small" id="prBtn" data-act="doPrint" ${ui.printId ? '' : 'disabled'}>${I.print}列印</button></div>
+        <label class="search">${I.search}<span class="sr-only">搜尋犬隻</span><input id="printSearch" value="${esc(ui.printQuery)}" placeholder="輸入犬隻姓名" autocomplete="off" enterkeyhint="search"></label>
+        <div class="row wrap" id="printMatches" style="gap:6px">${printMatchesHtml()}</div>
+      </div>
+      <div class="scroll pv-scroll"><div class="pv-stage" id="pvStage"></div></div>
+    </div>`;
+  }
+  function onPrintSearch(v) {
+    ui.printQuery = v;
+    const m = printMatches();
+    const exact = m.filter(d => d.name === v.trim());
+    const pick = m.length === 1 ? m[0] : exact.length === 1 ? exact[0] : null;
+    if (pick) { selectPrint(pick.id, true); return; }
+    if (ui.printId) { ui.printId = null; history.replaceState(null, '', '#/print'); lastKey = '#/print'; buildPrint(); }
+    document.getElementById('printMatches').innerHTML = printMatchesHtml();
+  }
+  function selectPrint(id, silent) {
+    ui.printId = id; const d = dogById(id); if (!d) return;
+    ui.printQuery = d.name;
+    history.replaceState(null, '', '#/print/' + id); lastKey = '#/print/' + id;
+    const inp = document.getElementById('printSearch'); if (inp && !silent) inp.value = d.name;
+    document.getElementById('printMatches').innerHTML = printMatchesHtml();
+    buildPrint();
+  }
+  function psField(label, val, extra) {
+    const has = String(val || '').trim() !== '';
+    return `<div class="ps-f ${has ? 'on' : 'off'}"${extra || ''}><span class="k">${label}</span><span class="v">${has ? esc(val) : ''}</span></div>`;
+  }
+  function psChecks(list, onFn, extras) {
+    return list.concat(extras).map(t => `<span class="ps-ck">${onFn(t) ? '☑' : '☐'} ${esc(t)}</span>`).join('');
+  }
+  function psLogoHead(title, name) {
+    return title
+      ? `<div class="ps-head"><img src="${LOGO}" alt=""><span class="ps-title">${esc(title)}</span><span class="ps-nm">${esc(name)}</span></div>`
+      : `<div class="ps-head"><img src="${LOGO}" alt=""><div class="ps-org"><b>社團法人臺中市月園流浪動物照護協會</b><span>犬隻檔案</span></div></div>`;
+  }
+  function psFront(d) {
+    const ids = photoIds(d); const w = num(d.weight);
+    const tags = String(d.tags || '').split(/[、,，\s]+/).filter(Boolean);
+    const extraTags = tags.filter(t => PS_TAGS.indexOf(t) < 0);
+    const leave = d.leave || '';
+    const extraLeave = leave && PS_LEAVES.indexOf(leave) < 0 ? [leave] : [];
+    const photo = ids.length ? `<img src="${esc(photoUrl(ids[0]))}" alt="">` : `<div class="ph">${I.dog(72)}<span>尚無照片</span></div>`;
+    return `<section class="sheet front">
+      ${psLogoHead('', '')}
+      <div class="ps-top">
+        <div class="ps-photo">${photo}</div>
+        <div class="ps-info">
+          <h1>${esc(d.name)}</h1>
+          <div class="ps-pills">${d.sex ? `<span>${esc(d.sex)}</span>` : ''}${d.neuter ? `<span>${esc(d.neuter)}</span>` : ''}</div>
+          <div class="ps-grid">
+            ${psField('出生年基準', d.born ? fmtDate(d.born) : '')}${psField('體型', isPig(d) ? '' : sizeOf(w))}
+            ${psField('毛色', d.color)}${psField('品種', d.breed)}
+            ${d.joined ? psField('入園日期', fmtDate(d.joined)) : '<div class="ps-f off"><span class="k">入園日期</span><span class="v blank">　　年　　月　　日</span></div>'}${psField('拾獲地點', d.found)}
+            ${psField('血型', d.blood)}${psField('晶片', d.chip, ' style="letter-spacing:.02em"')}
+          </div>
+        </div>
+      </div>
+      <div class="ps-cards">
+        <div class="ps-card" style="flex:1.5"><span class="h">行為標籤</span><div class="ck">${psChecks(PS_TAGS, t => tags.indexOf(t) >= 0, extraTags)}</div></div>
+        <div class="ps-card" style="flex:1"><span class="h">離所原因</span><div class="ck">${psChecks(PS_LEAVES, t => t === '在園' ? !leave : t === leave, extraLeave)}</div></div>
+      </div>
+      <div class="ps-ch"><span>照護紀錄</span></div>
+      <div class="ps-rows"></div>
+      <div class="ps-foot"><span class="pg"></span></div>
+    </section>`;
+  }
+  function psCont(d) {
+    return `<section class="sheet cont">${psLogoHead('照護紀錄（續）', d.name)}<div class="ps-rows"></div><div class="ps-foot"><span class="pg"></span></div></section>`;
+  }
+  function psRow(l) {
+    return `<div class="ps-row"><span class="dt">${l ? esc(fmtDate(l.date)) : ''}</span><span class="tx">${l ? esc(l.text) : ''}</span></div>`;
+  }
+  function fitPrint() {
+    const st = document.getElementById('pvStage'); if (!st) return;
+    st.style.setProperty('--k', Math.min(1, Math.max(0.2, (st.clientWidth - 24) / 794)));
+  }
+  async function buildPrint() {
+    const stage = document.getElementById('pvStage'); if (!stage) return;
+    const tok = ++printToken;
+    const d = ui.printId ? dogById(ui.printId) : null;
+    const btn = document.getElementById('prBtn'); if (btn) btn.disabled = !d;
+    const info = document.getElementById('pvInfo');
+    if (!d) { stage.innerHTML = '<div class="empty" style="padding:40px 20px">請先搜尋並選擇犬隻</div>'; if (info) info.textContent = 'A4 雙面'; return; }
+    if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch (e) { /* ignore */ } }
+    if (tok !== printToken) return;
+    stage.innerHTML = '';
+    fitPrint();
+    const pages = [];
+    const addPage = (html) => {
+      const wrap = document.createElement('div'); wrap.className = 'pv-page';
+      wrap.innerHTML = `<div class="pv-scale">${html}</div>`; stage.appendChild(wrap);
+      const sheet = wrap.querySelector('.sheet'); pages.push({ sheet, rows: sheet.querySelector('.ps-rows') }); return pages[pages.length - 1];
+    };
+    const logs = careOf(d.id).slice().reverse();       // 由舊至新
+    let cur = addPage(psFront(d));
+    const over = (pg) => pg.rows.scrollHeight > pg.rows.clientHeight + 1;
+    logs.forEach(l => {
+      cur.rows.insertAdjacentHTML('beforeend', psRow(l));
+      if (over(cur) && cur.rows.children.length > 1) {
+        cur.rows.lastElementChild.remove();
+        cur = addPage(psCont(d)); cur.rows.insertAdjacentHTML('beforeend', psRow(l));
+      }
+    });
+    const fillBlank = (pg) => { for (let i = 0; i < 40; i++) { pg.rows.insertAdjacentHTML('beforeend', psRow(null)); if (over(pg)) { pg.rows.lastElementChild.remove(); break; } } };
+    fillBlank(cur);
+    while (pages.length < 2 || pages.length % 2 === 1) { cur = addPage(psCont(d)); fillBlank(cur); }
+    pages.forEach((pg, i) => { pg.sheet.querySelector('.pg').textContent = (i + 1) + ' / ' + pages.length; });
+    if (info) info.textContent = `A4 雙面・共 ${pages.length} 頁（${pages.length / 2} 張）・紀錄 ${logs.length} 筆`;
+  }
+  function printNow() {
+    const d = ui.printId ? dogById(ui.printId) : null; if (!d) return;
+    const old = document.title; document.title = '犬隻資料表_' + d.name;
+    const back = () => { document.title = old; window.removeEventListener('afterprint', back); };
+    window.addEventListener('afterprint', back);
+    setTimeout(() => { window.print(); setTimeout(back, 1500); }, 50);
+  }
+  window.addEventListener('resize', fitPrint);
+
   function render() {
     if (S.phase === 'splash') { $app.innerHTML = splashView(); return; }
     if (S.phase === 'login') { $app.innerHTML = loginView(); if (!A.DEMO) mountGoogle(); return; }
+    $app.classList.toggle('wide', (location.hash || '').indexOf('#/print') === 0);
     const r = route(); const key = location.hash;
     const keepEl = $app.querySelector('[data-keep]'); const keep = keepEl && key === lastKey ? keepEl.scrollTop : 0;
     let html;
     if (r.tab === 'dogs' && r.id === 'new') html = formView(null);
     else if (r.tab === 'dogs' && r.id && r.sub === 'edit') html = formView(r.id);
     else if (r.tab === 'dogs' && r.id) html = detailView(r.id);
+    else if (r.tab === 'print') html = printView(r.id);
     else html = ({ cages: cagesView, dogs: dogsView, overview: overviewView, care: careView, usage: usageView }[r.tab] || cagesView)();
     $app.innerHTML = html;
     const k2 = $app.querySelector('[data-keep]'); if (k2 && keep) k2.scrollTop = keep;
     lastKey = key;
+    if (r.tab === 'print') buildPrint();
   }
 
   // ---------- 事件 ----------
@@ -552,6 +697,8 @@
           const d = dogById(ui.sheet); const to = ui.pending; ui.sheet = null;
           await act('moveCage', { id: d.id, cage: to }, `${d.name} 已移到 ${to}`); render(); break;
         }
+        case 'doPrint': printNow(); break;
+        case 'printPick': selectPrint(id, false); break;
         case 'dogArea': ui.dogArea = v; render(); break;
         case 'photo': ui.photoIdx = Number(v); render(); break;
         case 'viewPhoto': ui.viewer = true; render(); break;
@@ -626,7 +773,8 @@
 
   $app.addEventListener('input', (e) => {
     const t = e.target;
-    if (t.id === 'dogSearch') { ui.dogQuery = t.value; document.getElementById('dogList').innerHTML = dogItems(); document.getElementById('dogCount').textContent = `顯示 ${filteredDogs().length} 隻・在園 ${dogs().filter(inCare).length} 隻`; }
+    if (t.id === 'printSearch') onPrintSearch(t.value);
+    else if (t.id === 'dogSearch') { ui.dogQuery = t.value; document.getElementById('dogList').innerHTML = dogItems(); document.getElementById('dogCount').textContent = `顯示 ${filteredDogs().length} 隻・在園 ${dogs().filter(inCare).length} 隻`; }
     else if (t.id === 'careSearch') { ui.careQuery = t.value; document.getElementById('careMatches').innerHTML = careMatches(); }
     else if (t.id === 'careText') ui.careText = t.value;
     else if (t.id === 'useSearch') { ui.useQuery = t.value; document.getElementById('useTable').innerHTML = usageTable(); }
