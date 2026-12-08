@@ -2,12 +2,13 @@
 (function () {
   const cfg = window.FM_CONFIG || {};
   const DEMO = !cfg.API_URL || !cfg.GOOGLE_CLIENT_ID;
-  const TOKEN_KEY = 'fm_token';
+  const TOKEN_KEY = 'fm_session';
   const CACHE_KEY = 'fm_snapshot';
 
   function apiError(code, message) { const e = new Error(message); e.code = code; return e; }
 
   // ---------- 登入憑證 ----------
+  // 用 Google 登入一次後，後端會發一張長效通行證（約 90 天，使用中自動續期），存在手機裡，之後打開就不用再登入
   function getToken() {
     try {
       const t = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null');
@@ -15,13 +16,17 @@
     } catch (e) { /* ignore */ }
     return null;
   }
-  function setToken(jwt) {
-    try {
-      const payload = JSON.parse(decodeURIComponent(escape(atob(jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))));
-      localStorage.setItem(TOKEN_KEY, JSON.stringify({ token: jwt, exp: payload.exp, email: payload.email }));
-    } catch (e) { /* ignore */ }
-  }
+  function setSession(token, exp) { try { localStorage.setItem(TOKEN_KEY, JSON.stringify({ token, exp })); localStorage.removeItem('fm_token'); } catch (e) { /* ignore */ } }
   function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* ignore */ } }
+  async function loginWithGoogle(credential) {
+    let res;
+    try { res = await fetch(cfg.API_URL, { method: 'POST', body: JSON.stringify({ action: 'login', token: credential, data: {} }) }); }
+    catch (e) { throw apiError('NETWORK', '連線失敗，請檢查網路'); }
+    let json;
+    try { json = await res.json(); } catch (e) { throw apiError('NETWORK', '伺服器回應異常，請稍後再試'); }
+    if (!json.ok) throw apiError(json.code, json.error);
+    setSession(json.data.session, json.data.exp);
+  }
 
   function saveCache(snap) { try { localStorage.setItem(CACHE_KEY, JSON.stringify(snap)); } catch (e) { /* 容量不足時略過 */ } }
   function loadCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
@@ -41,6 +46,7 @@
       if (json.code === 'AUTH') clearToken();
       throw apiError(json.code, json.error);
     }
+    if (json.session) setSession(json.session.token, json.session.exp);
     if (json.data && json.data.dogs) saveCache(json.data);
     return json.data;
   }
@@ -119,7 +125,7 @@
   window.FMApi = {
     DEMO,
     call: (action, data) => (DEMO ? demoCall(action, data) : realCall(action, data)),
-    getToken, setToken, clearToken, loadCache,
+    getToken, loginWithGoogle, clearToken, loadCache,
     clientId: cfg.GOOGLE_CLIENT_ID,
   };
 })();

@@ -169,7 +169,7 @@
   function mountGoogle() {
     const el = document.getElementById('gbtn'); if (!el) return;
     const init = () => {
-      google.accounts.id.initialize({ client_id: A.clientId, auto_select: true, cancel_on_tap_outside: false, callback: r => { A.setToken(r.credential); S.loginMsg = ''; boot(); } });
+      google.accounts.id.initialize({ client_id: A.clientId, auto_select: true, cancel_on_tap_outside: false, callback: async r => { loading(true); try { await A.loginWithGoogle(r.credential); S.loginMsg = ''; boot(); } catch (e) { S.loginMsg = e.message; render(); } finally { loading(false); } } });
       google.accounts.id.renderButton(el, { theme: 'filled_black', size: 'large', shape: 'rectangular', text: 'signin_with', locale: 'zh-TW', width: Math.min(el.clientWidth || 320, 400) });
       google.accounts.id.prompt();
     };
