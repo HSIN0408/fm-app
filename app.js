@@ -45,7 +45,7 @@
     area: 'A區', sheet: null, sheetArea: null, pending: null,
     dogArea: '全部', dogQuery: '', photoIdx: 0, allLogs: false, formErr: '',
     careMode: 'batch', careText: '', careDate: today(), carePick: null, careQuery: '',
-    printQuery: '', printId: null, useArea: '全區', useFilter: '全部', useQuery: '', batchW: false, wEdits: {},
+    printQuery: '', printId: null, editCare: null, useArea: '全區', useFilter: '全部', useQuery: '', batchW: false, wEdits: {},
   };
 
   // ---------- 工具 ----------
@@ -223,7 +223,7 @@
   function filteredDogs() {
     const q = ui.dogQuery.trim().toLowerCase();
     return dogs().filter(d => (ui.dogArea === '已離所' ? !inCare(d) : inCare(d) && (ui.dogArea === '全部' || areaOf(d.cage) === ui.dogArea)))
-      .filter(d => !q || d.name.toLowerCase().includes(q) || String(d.cage).toLowerCase().includes(q) || String(d.chip).includes(q))
+      .filter(d => !q || d.name.toLowerCase().includes(q) || String(d.cage).toLowerCase().includes(q) || (q.length >= 6 && String(d.chip).includes(q)))
       .sort(cmpCage);
   }
   function dogItems() {
@@ -279,7 +279,12 @@
           </div>
           <div class="stack" style="gap:12px">
             <div class="title-row"><h2 style="font-size:17px">照護紀錄</h2><span class="sub">共 ${logs.length} 筆</span></div>
-            ${logs.length ? shown.map(l => `<div class="timeline-item"><div class="rail"><span class="dot"></span><span class="ln"></span></div><div class="body"><span class="when">${esc(fmtDate(l.date))}${l.by && l.by !== '匯入' ? '・' + esc(l.by) : ''}</span><span class="txt">${esc(l.text)}</span></div></div>`).join('')
+            ${logs.length ? shown.map(l => ui.editCare === l.id
+              ? `<div class="timeline-item"><div class="rail"><span class="dot"></span><span class="ln"></span></div><div class="body" style="gap:10px">
+                  <input class="input" type="date" id="ecDate" value="${esc(l.date)}" aria-label="日期">
+                  <textarea class="textarea" id="ecText" aria-label="照護內容">${esc(l.text)}</textarea>
+                  <div class="row" style="gap:8px"><button class="btn ghost" style="height:44px" data-act="cancelEditCare">取消</button><button class="btn ghost" style="height:44px;border-color:var(--warn-line);color:var(--warn)" data-act="delCare" data-id="${l.id}">刪除</button><button class="btn primary" style="height:44px;flex:1" data-act="saveCare" data-id="${l.id}">儲存</button></div></div></div>`
+              : `<div class="timeline-item"><div class="rail"><span class="dot"></span><span class="ln"></span></div><div class="body"><span class="when row" style="justify-content:space-between"><span>${esc(fmtDate(l.date))}${l.by && l.by !== '匯入' ? '・' + esc(l.by) : ''}</span>${canEdit() ? `<button class="btn ghost" style="height:30px;padding:0 12px;font-size:12px;border-radius:15px" data-act="editCare" data-id="${l.id}">編輯</button>` : ''}</span><span class="txt">${esc(l.text)}</span></div></div>`).join('')
               : '<div class="empty" style="border:1px dashed var(--line-2);border-radius:14px;padding:20px">尚無照護紀錄</div>'}
             ${logs.length > 5 ? `<button class="btn ghost" data-act="toggleLogs">${ui.allLogs ? '收合' : '顯示全部 ' + logs.length + ' 筆'}</button>` : ''}
           </div>
@@ -524,7 +529,7 @@
   let printToken = 0;
   function printMatches() {
     const q = ui.printQuery.trim().toLowerCase(); if (!q) return [];
-    return dogs().filter(d => String(d.name || '').toLowerCase().indexOf(q) >= 0 || String(d.cage || '').toLowerCase() === q || String(d.chip || '').indexOf(q) >= 0).sort(cmpCage).slice(0, 12);
+    return dogs().filter(d => String(d.name || '').toLowerCase().indexOf(q) >= 0 || String(d.cage || '').toLowerCase() === q || (q.length >= 6 && String(d.chip || '').indexOf(q) >= 0)).sort(cmpCage).slice(0, 12);
   }
   function printMatchesHtml() {
     const m = printMatches();
@@ -697,6 +702,17 @@
           const d = dogById(ui.sheet); const to = ui.pending; ui.sheet = null;
           await act('moveCage', { id: d.id, cage: to }, `${d.name} 已移到 ${to}`); render(); break;
         }
+        case 'editCare': ui.editCare = id; render(); break;
+        case 'cancelEditCare': ui.editCare = null; render(); break;
+        case 'saveCare': {
+          const t = document.getElementById('ecText').value.trim(); const dt = document.getElementById('ecDate').value;
+          if (!t) { toast('請輸入照護內容', true); break; }
+          if (!dt) { toast('請選擇日期', true); break; }
+          await act('updateCare', { id, date: dt, text: t }, '已更新'); ui.editCare = null; render(); break;
+        }
+        case 'delCare':
+          if (!confirm('確定要刪除這筆照護紀錄嗎？')) break;
+          await act('deleteCare', { id }, '已刪除'); ui.editCare = null; render(); break;
         case 'doPrint': printNow(); break;
         case 'printPick': selectPrint(id, false); break;
         case 'dogArea': ui.dogArea = v; render(); break;
@@ -823,7 +839,7 @@
   }
 
   window.addEventListener('hashchange', () => {
-    ui.sheet = null;
+    ui.sheet = null; ui.editCare = null;
     const r = route();
     ui.viewer = false;
     if (!(r.tab === 'dogs' && r.id)) { ui.photoIdx = 0; ui.allLogs = false; }

@@ -98,13 +98,15 @@
     },
     moveCage: (d) => { needEdit(); const cur = demo.db.dogs.find(x => x.id === d.id); cur.cage = d.cage; cur.updatedAt = nowStr(); return snap(); },
     addCare: (d) => { needEdit(); if (!String(d.text || '').trim()) throw apiError('INVALID', '請輸入照護內容'); demo.db.care.push({ id: nextId(demo.db.care, 'C', 5), dogId: d.dogId, date: d.date, text: d.text.trim(), batchId: '', by: ME.name, at: nowStr(), revoked: '' }); return snap(); },
+    updateCare: (d) => { needEdit(); const t = String(d.text || '').trim(); if (!t) throw apiError('INVALID', '請輸入照護內容'); const c = demo.db.care.find(x => x.id === d.id && !x.revoked); if (!c) throw apiError('NOT_FOUND', '找不到這筆照護紀錄'); c.date = d.date; c.text = t; return snap(); },
+    deleteCare: (d) => { needEdit(); const c = demo.db.care.find(x => x.id === d.id && !x.revoked); if (!c) throw apiError('NOT_FOUND', '找不到這筆照護紀錄'); c.revoked = '刪除'; return snap(); },
     addBatchCare: (d) => {
       needEdit(); const db = demo.db; const text = String(d.text || '').trim(); if (!text) throw apiError('INVALID', '請輸入照護內容');
       const targets = db.dogs.filter(x => !x.leave); const bid = nextId(db.batches, 'B', 4); let n = parseInt(nextId(db.care, 'C', 5).slice(1), 10);
       targets.forEach(t => db.care.push({ id: 'C' + String(n++).padStart(5, '0'), dogId: t.id, date: d.date, text, batchId: bid, by: ME.name, at: nowStr(), revoked: '' }));
       db.batches.push({ id: bid, date: d.date, text, count: String(targets.length), by: ME.name, at: nowStr(), revoked: '' }); return snap();
     },
-    setBatchRevoked: (d) => { needEdit(); const db = demo.db; const f = d.revoked ? '是' : ''; db.batches.find(b => b.id === d.batchId).revoked = f; db.care.forEach(c => { if (c.batchId === d.batchId) c.revoked = f; }); return snap(); },
+    setBatchRevoked: (d) => { needEdit(); const db = demo.db; const f = d.revoked ? '是' : ''; db.batches.find(b => b.id === d.batchId).revoked = f; db.care.forEach(c => { if (c.batchId === d.batchId && !(c.revoked === '刪除' && !f)) c.revoked = f; }); return snap(); },
     batchWeights: (d) => {
       needEdit(); const db = demo.db; const items = (d.items || []).filter(it => it.weight !== '' && !isNaN(parseFloat(it.weight)));
       if (!items.length) throw apiError('INVALID', '沒有可儲存的體重');
